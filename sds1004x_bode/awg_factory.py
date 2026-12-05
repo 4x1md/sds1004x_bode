@@ -21,6 +21,7 @@ from awgdrivers.utg900e import UTG900e
 from awgdrivers.sdg1050 import SDG1050
 from awgdrivers.hp8116a import HP8116A
 from awgdrivers.ag33500b import AG33500B
+from awgdrivers.hdg3000b import Hdg3000bDriver
 
 
 class AwgFactory(object):
@@ -62,7 +63,8 @@ drivers = (
     SDG1050,
     UTG900e,
     HP8116A,
-    AG33500B
+    AG33500B,
+    Hdg3000bDriver,
 )
 for driver in drivers:
     awg_factory.add_awg(driver.SHORT_NAME, driver)

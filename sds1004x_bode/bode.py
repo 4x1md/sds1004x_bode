@@ -55,7 +55,7 @@ def main():
     
     parser = argparse.ArgumentParser(description="Siglent SDS 800X-HD/1000X-E to non-Siglent AWG bode plot bridge.")
     parser.add_argument("awg", type=str.lower, nargs='?', default=DEFAULT_AWG, choices=awg_names, help=f"The AWG to use. (default: {DEFAULT_AWG}). Use '{detect_str}' to automatically detect all connected VISA instruments.")
-    parser.add_argument("port", type=str, nargs='?', default=DEFAULT_PORT, help=f"The port to use. Either a serial port, or a Visa compatible connection string. (default: {DEFAULT_PORT})")
+    parser.add_argument("port", type=str, nargs='?', help=f"Serial port or VISA address (default: {DEFAULT_PORT}; hdg3000b: auto-detect over USB).")
     parser.add_argument("baudrate", type=int, nargs='?', default=DEFAULT_BAUD_RATE, help=f"When using serial, baud rate to use. (default: {DEFAULT_BAUD_RATE})")
     parser.add_argument('-v', default=0, help="Verbosity level. Specify one or more 'v' for more detail in the logs.", action="count", dest="verbosity")
     parser.add_argument('-1', default=False, help="Run only once: exit after one bode plot is done. If not specified: use Ctrl-C to stop the program.", dest="runonce", action="store_true", required=False)
@@ -65,8 +65,6 @@ def main():
 
     # Extract AWG name from parameters
     awg_name = args.awg
-    # Extract port name from parameters
-    awg_port = args.port
     # Extract AWG port baud rate from parameters
     awg_baud_rate = args.baudrate
     # and whether to run only once
@@ -92,10 +90,11 @@ def main():
         return
 
     # Initialize AWG
+    awg_class = awg_factory.get_class_by_name(awg_name)
+    awg_port = args.port if args.port is not None else getattr(awg_class, "DEFAULT_PORT", DEFAULT_PORT)
     print("Initializing AWG...")
     print(f"AWG: {awg_name}")
     print(f"Port: {awg_port}")
-    awg_class = awg_factory.get_class_by_name(awg_name)
     awg = awg_class(port=awg_port, baud_rate=awg_baud_rate, log_debug=log_commands, force_pyvisa_py=force_pyvisa_py)
     awg.initialize()
     print(f"IDN: {awg.get_id()}")

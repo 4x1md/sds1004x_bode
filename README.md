@@ -32,6 +32,11 @@ Right now the program supports the following models:
 
   ```<awg_name>``` must be ```bk4075```,  ```<port>``` must be a serial port. You must also provide ```baud_rate``` if you use another speed than 19200. See below.
 
+* **Hantek HDG3000B series** (tested with the HDG3062B over USBTMC).
+
+  Run `python3 sds1004x_bode hdg3000b -py` with one Hantek connected over USB.
+  An explicit VISA address can be supplied as `<port>` instead of auto-detection.
+
 * **Rigol DG800/DG900/DG1000Z series (like the DG811..DG992 and DG1062Z)**. (Not suitable for the Pro series, see below) When "liberated", those are  2 channel up to 100MHz AWGs with USB and ethernet interface [^1], that talks a dialect of the SCPI 1992.0 standard. There may be other devices that use this same dialect, so you may be able to use this driver for other AWGs.
 
   ```<awg_name>``` must be ```dg800```,  ```<port>``` must be a Visa compatible connection string, be it USB or ethernet. See below.
@@ -123,7 +128,7 @@ python3 bode.py <awg_name> [<port>] [<baud_rate>] [-h] [-v[v[v]]] [-1] [-old] [-
 
 where
 
-* ```<awg_name>``` is the name of the AWG connected to your PC: ```ad9910```, ```bk4075```, ```dg800```, ```dg800p```,  ```fy```, ```fy6900```, ```fy6600```, ```hp8116a```, ```psg9080```, ```jds6600```, ```sdg1050```, ```utg900e```, ```utg1000x``` or ```dummy``` or ```visadetect```.
+* ```<awg_name>``` is the name of the AWG connected to your PC: ```ad9910```, ```bk4075```, ```dg800```, ```dg800p```,  ```fy```, ```fy6900```, ```fy6600```, ```hdg3000b```, ```hp8116a```, ```psg9080```, ```jds6600```, ```sdg1050```, ```utg900e```, ```utg1000x``` or ```dummy``` or ```visadetect```.
   
   If you do not specify ```<awg_name>```, the program will use the ```dummy``` configuration: this can be used to test communication with the oscilloscope. The program will then emulate a Siglent AWG and the oscilloscope will generate a Bode plot but no commands will be sent to any AWG.
 
