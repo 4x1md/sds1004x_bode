@@ -167,6 +167,12 @@ where
 
 * Use ```-old``` if you have an old firmware on the scope. Older firmware required continuous changing of the VXI-11 ports. The newer firmware does not require this.
 
+* Use `--system-rpcbind` to register the bridge with a running Linux `rpcbind` via `libtirpc`.
+  The bridge opens only `9010/tcp`, so it can run as a regular user alongside services such as NFS.
+  The scope still contacts the PC on port 111. Port 9010 must be reachable from the scope.
+  Use a fixed VXI-11 port in this mode (`-old` is incompatible).
+  For example, `python3 sds1004x_bode hdg3000b -py --system-rpcbind`.
+
 * Use ```-py``` or ```--pyvisa-py``` if you have other VISA backends (like NI-VISA), and want to use the pure python backend, as it is lighter and has less dependencies.
 
 * Use ```-v``` or ```-vv``` or ```-vvv``` for logging verbosity. The first logs the driver info, the next also logs VXI-11 info, the last also logs port mapper info. By default, only the startup phase and the incoming commands are logged.

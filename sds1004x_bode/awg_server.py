@@ -14,9 +14,11 @@ The port changes of the VXI-11 loop are communicated to the port mappers via a s
 
 import multiprocessing
 import socket
+from contextlib import ExitStack
 from awgdrivers.base_awg import BaseAWG
 from command_parser import CommandParser
 from enum import Enum
+from rpcbind_registration import tcp_registration
 
 # Host and ports to use.
 # Setting host to 0.0.0.0 will bind the incoming connections to any interface.
@@ -54,6 +56,7 @@ class sessionType(Enum):
 
 # VXI-11 Core (395183)
 VXI11_CORE_ID = 395183
+VXI11_CORE_VERSION = 1
 # Function responses
 NOT_VXI11_ERROR = -1
 NOT_GET_PORT_ERROR = -2
@@ -386,7 +389,8 @@ class AwgServer(CommsObject):
 
     def __init__(self, awg, host: str = None, rpcbind_port: int = None, 
                  vxi11_portrange_start: int = None, vxi11_portrange_end: int = None, 
-                 log_VXI: bool = False, log_mapping: bool = False, runonce: bool = False, change_ports: bool = False):
+                 log_VXI: bool = False, log_mapping: bool = False, runonce: bool = False, change_ports: bool = False,
+                 system_rpcbind: bool = False):
         if host is not None:
             self.host = host
         else:
@@ -438,6 +442,9 @@ class AwgServer(CommsObject):
         self.log_VXI = log_VXI
         self.log_mapping = log_mapping
         self.runonce = runonce
+        self.system_rpcbind = system_rpcbind
+        if self.system_rpcbind and change_ports:
+            raise ValueError("System rpcbind requires a fixed VXI-11 port")
             
     def start(self):
         """
@@ -445,26 +452,32 @@ class AwgServer(CommsObject):
         """
 
         print("Starting AWG server...")
-        
-        if self.log_mapping:
-            print(f"Portmapper: Listening to UDP and TCP ports on {self.host}:{self.rpcbind_port}")
-        self.pm1 = Portmapper(self.host, self.rpcbind_port, True, self.vxi11_port, self.log_mapping)
-        self.pm1.start()
-        self.pm2 = Portmapper(self.host, self.rpcbind_port, False, self.vxi11_port, self.log_mapping)
-        self.pm2.start()
-        # Create VXI-11 socket
-        if self.log_mapping:
-            if self.change_ports:
-                print(f"{self.myname}: Listening to TCP port range {self.host}:{self.vxi11_portrange_start}-{self.vxi11_portrange_end}")
-            else:
-                print(f"{self.myname}: Listening to TCP port {self.host}:{self.vxi11_port.value}")
-        self.lxi_socket = self.create_socket(self.host, self.vxi11_port.value, False, self.myname)
 
-        # Initialize SCPI command parser
-        self.parser = CommandParser(self.awg)
+        with ExitStack() as cleanup:
+            cleanup.callback(self.awg.disconnect)
+            if not self.system_rpcbind:
+                if self.log_mapping:
+                    print(f"Portmapper: Listening to UDP and TCP ports on {self.host}:{self.rpcbind_port}")
+                self.pm1 = Portmapper(self.host, self.rpcbind_port, True, self.vxi11_port, self.log_mapping)
+                self.pm1.start()
+                self.pm2 = Portmapper(self.host, self.rpcbind_port, False, self.vxi11_port, self.log_mapping)
+                self.pm2.start()
 
-        # Run the server
-        self.main_loop()
+            if self.log_mapping:
+                if self.change_ports:
+                    print(f"{self.myname}: Listening to TCP port range {self.host}:{self.vxi11_portrange_start}-{self.vxi11_portrange_end}")
+                else:
+                    print(f"{self.myname}: Listening to TCP port {self.host}:{self.vxi11_port.value}")
+            self.lxi_socket = self.create_socket(self.host, self.vxi11_port.value, False, self.myname)
+
+            self.parser = CommandParser(self.awg)
+            if self.system_rpcbind:
+                cleanup.enter_context(
+                    tcp_registration(VXI11_CORE_ID, VXI11_CORE_VERSION, self.lxi_socket)
+                )
+                port = self.lxi_socket.getsockname()[1]
+                print(f"{self.myname}: Registered TCP port {port} with system rpcbind.")
+            self.main_loop()
 
     def main_loop(self):
         """
@@ -518,10 +531,6 @@ class AwgServer(CommsObject):
                     print(f"{self.myname}: Session ended. Stopping server.")
                 break
             
-        # This code will never be reached
-        # Disconnect from the external AWG
-        self.awg.disconnect()
-
     def process_lxi_requests(self, timeout: int = 0) -> sessionType:
         # Will the type of session we just handled
         # The start of the session is indicated by the CREATE_LINK request,

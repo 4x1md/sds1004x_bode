@@ -59,7 +59,13 @@ def main():
     parser.add_argument("baudrate", type=int, nargs='?', default=DEFAULT_BAUD_RATE, help=f"When using serial, baud rate to use. (default: {DEFAULT_BAUD_RATE})")
     parser.add_argument('-v', default=0, help="Verbosity level. Specify one or more 'v' for more detail in the logs.", action="count", dest="verbosity")
     parser.add_argument('-1', default=False, help="Run only once: exit after one bode plot is done. If not specified: use Ctrl-C to stop the program.", dest="runonce", action="store_true", required=False)
-    parser.add_argument('-old', default=False, help="If you have old firmware on the scope, you must set this. It forces changing of the VXI-11 ports at every request.", dest="old_firmware", action="store_true", required=False)
+    portmapper = parser.add_mutually_exclusive_group()
+    portmapper.add_argument('-old', default=False, help="If you have old firmware on the scope, you must set this. It forces changing of the VXI-11 ports at every request.", dest="old_firmware", action="store_true", required=False)
+    portmapper.add_argument(
+        "--system-rpcbind",
+        action="store_true",
+        help="Register the fixed VXI-11 port with the running system rpcbind.",
+    )
     parser.add_argument('-py', '--pyvisa-py', default=False, help="Force the use of PyVISA-Py.", dest="pyvisa_py", action="store_true", required=False)
     args = parser.parse_args()
 
@@ -107,11 +113,20 @@ def main():
     # Run AWG server
     server = None
     try:
-        server = AwgServer(awg, log_VXI=log_VXI, log_mapping=log_mapping, runonce=runonce, change_ports=change_ports)
+        server = AwgServer(
+            awg,
+            log_VXI=log_VXI,
+            log_mapping=log_mapping,
+            runonce=runonce,
+            change_ports=change_ports,
+            system_rpcbind=args.system_rpcbind,
+        )
         server.start()
 
     except KeyboardInterrupt:
         print('Ctrl+C pressed. Exiting...')
+    except RuntimeError as exc:
+        parser.exit(1, f"Could not run the AWG bridge: {exc}\n")
 
     finally:
         print("Stopping server...")
